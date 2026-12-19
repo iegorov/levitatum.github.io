@@ -2,11 +2,16 @@ import assert from 'node:assert/strict';
 import { parse, type DefaultTreeAdapterMap } from 'parse5';
 
 // This fixture has no active elements and only one resource URL.
-export function imagePath(html: string): string {
+export function validatePageAndGetImagePath(html: string): string {
     const document = parse(html, { onParseError: error => assert.fail(error.code) });
     const elements: DefaultTreeAdapterMap['element'][] = [];
 
     function visit(node: DefaultTreeAdapterMap['node']) {
+        assert.notEqual(node.nodeName, '#comment');
+        if ('value' in node && node.value.trim()) {
+            const parent = node.parentNode?.nodeName;
+            assert.ok(parent === 'title' || parent === 'h1', 'Unexpected text');
+        }
         if ('tagName' in node) elements.push(node);
         if ('childNodes' in node) node.childNodes.forEach(visit);
     }

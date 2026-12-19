@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import sharp from 'sharp';
-import { imagePath } from './page.ts';
+import { validatePageAndGetImagePath } from './page.ts';
 
-const image = imagePath(await readFile('dist/index.html', 'utf8'));
+const image = validatePageAndGetImagePath(await readFile('dist/index.html', 'utf8'));
 const entries = await readdir('dist', { recursive: true, withFileTypes: true });
 const files = entries.filter(entry => !entry.isDirectory())
     .map(entry => `${entry.parentPath}/${entry.name}`);
