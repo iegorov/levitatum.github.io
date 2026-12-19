@@ -1,0 +1,32 @@
+{
+    "name": "levitatum-foundation",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": "24.24.0",
+        "npm": "11.21.3"
+    },
+    "scripts": {
+        "dev": "astro dev",
+        "preview": "astro preview",
+        "typecheck": "astro check && tsc --noEmit",
+        "lint": "eslint . --max-warnings=0",
+        "test": "node --test --test-isolation=none tests/*.test.ts",
+        "build": "astro build",
+        "smoke": "node tests/smoke.ts"
+    },
+    "dependencies": {
+        "astro": "7.5.2",
+        "sharp": "0.35.5"
+    },
+    "devDependencies": {
+        "@astrojs/check": "0.9.12",
+        "@eslint/markdown": "9.0.0",
+        "@types/node": "24.19.5",
+        "eslint": "10.17.0",
+        "eslint-plugin-astro": "3.2.3",
+        "parse5": "8.1.1",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.76.0"
+    }
+}
