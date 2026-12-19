@@ -1,0 +1,17 @@
+---
+import { Image } from 'astro:assets';
+import sample from '../sample.png';
+
+const title: string = 'Статическая проверка';
+---
+<!doctype html>
+<html lang="ru">
+    <head>
+        <meta charset="utf-8" />
+        <title>{title}</title>
+    </head>
+    <body>
+        <h1>{title}</h1>
+        <Image src={sample} width={16} format="webp" alt="Синий прямоугольник" />
+    </body>
+</html>
