@@ -1,8 +1,9 @@
 ---
+import { getEntry } from 'astro:content';
 import { Image } from 'astro:assets';
 import sample from '../sample.png';
 
-const title: string = 'Статическая проверка';
+const { title, toc } = (await getEntry('catalog', 'home'))!.data;
 ---
 <!doctype html>
 <html lang="ru">
@@ -12,6 +13,7 @@ const title: string = 'Статическая проверка';
     </head>
     <body>
         <h1>{title}</h1>
+        {toc.map(({ id, href, label }) => <a id={id} href={href}>{label}</a>)}
         <Image src={sample} width={16} format="webp" alt="Синий прямоугольник" />
     </body>
 </html>
