@@ -12,7 +12,7 @@ build() {
     mkdir "$dir"
     git archive "$revision" | tar -x -C "$dir"
     # Hold revision metadata constant so only source changes affect the comparison.
-    docker run --rm --network none --user "$(id -u):$(id -g)" -v "$dir:/github/workspace" -w /github/workspace \
+    docker run --rm --network none --dns 127.0.0.1 --user "$(id -u):$(id -g)" -v "$dir:/github/workspace" -w /github/workspace \
         -e GITHUB_WORKSPACE=/github/workspace -e GITHUB_REPOSITORY=iegorov/levitatum.github.io \
         -e GITHUB_API_URL=https://api.github.com -e INPUT_BUILD_REVISION="$base" \
         -e INPUT_SOURCE=. -e INPUT_DESTINATION=./_site -e INPUT_FUTURE=false \
@@ -20,7 +20,7 @@ build() {
     (
         cd "$dir/_site"
         test -s index.html
-        test -s CNAME
+        test -s assets/img/moy-mir.jpg
         test ! -e _foundation
         test ! -e .github
         find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$dir.sha256"
