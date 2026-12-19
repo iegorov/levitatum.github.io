@@ -7,6 +7,7 @@ import io
 import re
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 COMMIT = "e17829a4cea18a2e424367a4d539f6d09b2fcc39"
@@ -52,13 +53,27 @@ def registries(root):
     return {"anchors.csv": anchors, "media.csv": media}
 
 
+def verify_tree(git, root):
+    # Git's index can skip files marked assume-unchanged. Compare actual bytes.
+    archive = subprocess.check_output(git + ["archive", "--format=tar", COMMIT])
+    with tarfile.open(fileobj=io.BytesIO(archive)) as snapshot:
+        for member in snapshot:
+            if member.isfile():
+                path = root / member.name
+                require(not path.is_symlink() and
+                        path.read_bytes() == snapshot.extractfile(member).read(),
+                        "file differs from commit")
+    require(subprocess.call(git + ["diff", "--quiet", "HEAD", "--"]) == 0,
+            "modified checkout")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=Path)
     parser.add_argument("--write", action="store_true", help="regenerate both CSV files")
     args = parser.parse_args()
     root = args.checkout.resolve()
-    git = ["git", "-C", str(root)]
+    git = ["git", "--no-replace-objects", "-C", str(root)]
     require((root / ".git").exists(), "expected checkout root")
     require(subprocess.check_output(git + ["rev-parse", "HEAD"]).decode().strip()
             == COMMIT, "wrong HEAD")
@@ -71,12 +86,11 @@ def main():
     if not args.write:
         for name, expected in outputs.items():
             require((HERE / name).read_bytes() == expected, f"{name} mismatch")
-    require(subprocess.call(git + ["diff", "--quiet", "HEAD", "--"]) == 0,
-            "modified checkout")
+    verify_tree(git, root)
     if args.write:
         for name, expected in outputs.items():
             (HERE / name).write_bytes(expected)
-    print("OK", COMMIT, "58 anchors, 127 images, 2 videos, 5902240 bytes, SHA-256")
+    print("OK", COMMIT)
 
 
 if __name__ == "__main__":
