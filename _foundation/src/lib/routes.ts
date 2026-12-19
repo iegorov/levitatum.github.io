@@ -1,7 +1,7 @@
-import { graph, check } from './graph.ts';
-import { history } from './schema.ts';
+import { graph, check, textKey } from './graph.ts';
+import { history, type Text } from './schema.ts';
 
-type Locale = 'ru' | 'en';
+type Locale = Text['locale'];
 const reserved = new Set(['archive', 'world', 'works', 'workshop', 'stories', 'about', 'contact', 'index', 'ru', 'en']);
 export function routes(input: unknown, previous: unknown, release: 'R1' | 'R1.1', scope: 'full' | 'sample' = 'full') {
     const { texts, byOwner, data, worksByEntity, worksByStory } = graph(input, scope);
@@ -14,7 +14,7 @@ export function routes(input: unknown, previous: unknown, release: 'R1' | 'R1.1'
         claims.add(name);
     }
     function address(id: string, locale: Locale, slug: string) {
-        const key = id + '/' + locale;
+        const key = textKey(id, locale);
         const owner = byOwner.get(id);
         check(owner, key + '.ownerId', 'missing');
         if ('section' in owner) {
@@ -47,9 +47,10 @@ export function routes(input: unknown, previous: unknown, release: 'R1' | 'R1.1'
     }
     const pending = new Set(ledger.data.redirects);
     for (const old of ledger.data.published) {
-        const key = old.ownerId + '/' + old.locale;
+        const key = textKey(old.ownerId, old.locale);
         const now = texts.get(key);
         check(now, key + '.slug', 'published owner missing');
+        check(old.locale !== 'en' || paths.has(key), key + '.slug', 'published target unavailable');
         claim(key, 'published/' + key + '/' + old.slug);
         if (old.slug === now.slug) continue;
         const redirect = [...pending].find(r => r.ownerId === old.ownerId && r.locale === old.locale &&
@@ -61,14 +62,14 @@ export function routes(input: unknown, previous: unknown, release: 'R1' | 'R1.1'
     }
     check(!pending.size, 'redirects', 'unused or duplicate 301');
 
-    const href = (id: string, locale: Locale) => paths.get(id + '/' + locale);
+    const href = (id: string, locale: Locale) => paths.get(textKey(id, locale));
     function pair(id: string) {
         const ru = href(id, 'ru');
         const en = href(id, 'en');
         return ru && en ? { ru, en } : undefined;
     }
     const toc = data.stories.toSorted((a, b) => a.originalOrder - b.originalOrder).map(s => ({
-        id: s.legacyAnchor, label: texts.get(s.id + '/ru')!.menuLabel, href: href(s.id, 'ru')!,
+        id: s.legacyAnchor, label: texts.get(textKey(s.id, 'ru'))!.menuLabel, href: href(s.id, 'ru')!,
     }));
     const pages = new Map<string, { title: string, articles: { id: string, label: string }[] }>();
     for (const [key, path] of [...paths].sort()) {

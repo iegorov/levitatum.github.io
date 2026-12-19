@@ -14,6 +14,14 @@ const pages: Data['pages'] = [
 ];
 export const frozen = {
     published: [
+        { ownerId: 'P-001', locale: 'ru', slug: 'home' },
+        { ownerId: 'P-002', locale: 'ru', slug: 'about' },
+        { ownerId: 'P-003', locale: 'ru', slug: 'contact' },
+        { ownerId: 'P-004', locale: 'ru', slug: 'world' },
+        { ownerId: 'P-005', locale: 'ru', slug: 'works' },
+        { ownerId: 'P-006', locale: 'ru', slug: 'workshop' },
+        { ownerId: 'WS-001', locale: 'ru', slug: 'gamma' },
+        { ownerId: 'T-001', locale: 'ru', slug: 'test' },
         ...baseline.map(s => ({ ownerId: s.id, locale: 'ru', slug: s.legacyAnchor })),
         { ownerId: 'W-001', locale: 'ru', slug: 'alpha' },
         { ownerId: 'W-002', locale: 'ru', slug: 'beta' },

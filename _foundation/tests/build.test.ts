@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { failure } from './failure.ts';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,7 +16,5 @@ test('Astro refuses an orphan even in a clean isolated build', t => {
     symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'dir');
     const path = join(cwd, 'src/content/sample.ts');
     writeFileSync(path, readFileSync(path, 'utf8').replace("speciesId: 'E-002'", "speciesId: 'E-999'"));
-    const build = spawnSync('npm', ['run', 'build'], { cwd, encoding: 'utf8', timeout: 60000 });
-    assert.equal(build.status, 1);
-    assert.match(build.stdout + build.stderr, /E-001\.speciesId: invalid species/);
+    assert.match(failure('npm', ['run', 'build'], cwd), /E-001\.speciesId: invalid species/);
 });

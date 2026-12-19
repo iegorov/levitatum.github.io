@@ -7,18 +7,14 @@ import { check } from './graph.ts';
 
 export async function verifyAssets(media: Data['media']) {
     for (const asset of media) {
-        try {
-            const path = await realpath(resolve('src', asset.path));
-            check(path.startsWith(resolve('src') + sep), asset.id, 'outside source');
-            const bytes = await readFile(path);
-            check(createHash('sha256').update(bytes).digest('hex') === asset.sha256, asset.id, 'checksum');
-            if (asset.kind === 'image') {
-                const { width, height, format } = await sharp(bytes).metadata();
-                check(width === asset.width && height === asset.height && asset.mime === 'image/' + format,
-                    asset.id, 'image mismatch');
-            }
-        } catch {
-            throw Error(asset.id + '.path/sha256/metadata: missing or inconsistent asset');
-        }
+        check(asset.kind === 'image', asset.id + '.kind', 'video metadata verification unavailable');
+        const path = await realpath(resolve('src', asset.path)).catch(() => undefined);
+        check(path && path.startsWith(resolve('src') + sep), asset.id + '.path', 'missing or outside src');
+        const bytes = await readFile(path).catch(() => undefined);
+        check(bytes, asset.id + '.path', 'unreadable');
+        check(createHash('sha256').update(bytes).digest('hex') === asset.sha256, asset.id + '.sha256', 'mismatch');
+        const meta = await sharp(bytes).metadata().catch(() => undefined);
+        check(meta && meta.width === asset.width && meta.height === asset.height && asset.mime === 'image/' + meta.format,
+            asset.id + '.metadata', 'invalid image or dimensions/format mismatch');
     }
 }

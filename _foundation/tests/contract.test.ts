@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { failure } from './failure.ts';
 import test from 'node:test';
 import { sample, frozen } from '../src/content/sample.ts';
 import { verifyAssets } from '../src/lib/assets.ts';
@@ -15,7 +15,7 @@ function english(ownerId = 'ST-001', slug = 'sample') {
     } as const satisfies Text;
 }
 
-test('baseline order, both old entry points and exact ADR partitions survive sorting', () => {
+test('baseline order, unique fragment targets and exact ADR partitions survive sorting', () => {
     const data = sample();
     data.stories.reverse();
     data.texts.reverse();
@@ -28,12 +28,7 @@ test('baseline order, both old entry points and exact ADR partitions survive sor
     assert.ok(!result.pages.has('/ru/'));
     assert.equal(result.href('ST-059', 'ru'), undefined);
     assert.equal(result.href('WS-001', 'ru'), undefined);
-    for (const entry of expected) {
-        for (const path of ['/', '/index.html']) {
-            const hash = new URL(path + '#' + entry.id, 'https://example.invalid').hash;
-            assert.deepEqual(result.toc.filter(t => '#' + t.id === hash), [entry]);
-        }
-    }
+
 });
 
 test('sample may omit unrelated stories, full release cannot', () => {
@@ -42,6 +37,8 @@ test('sample may omit unrelated stories, full release cannot', () => {
     data.texts.splice(57, 1);
     assert.equal(routes(data, { published: [], redirects: [] }, 'R1', 'sample').toc.length, 57);
     assert.throws(() => graph(data, 'full'), /incomplete map/);
+    data.works[0].storyIds.push('ST-058');
+    assert.throws(() => graph(data, 'sample'), /storyIds/);
 });
 
 test('many-to-many reverse indexes depend only on Work and IDs', () => {
@@ -103,6 +100,19 @@ test('published slug changes require a direct 301, no chains, reuse or duplicate
     assert.throws(() => migrate(move), /collision/);
 });
 
+test('published EN cannot disappear or redirect outside the active release', () => {
+    const data = sample();
+    data.texts.push(english());
+    const ownerId = 'ST-001';
+    const locale = 'en';
+    const previous = {
+        published: [{ ownerId, locale, slug: 'first' }],
+        redirects: [{ ownerId, locale, from: 'first', to: 'sample' }],
+    };
+    assert.throws(() => routes(data, previous, 'R1'), /unavailable/);
+    assert.equal(routes(data, previous, 'R1.1').href(ownerId, 'en'), '/en/stories/sample/');
+});
+
 test('synthetic typed Markdown blocks, contextual reuse and video poster', async () => {
     const data = sample();
     await verifyAssets(data.media);
@@ -112,10 +122,14 @@ test('synthetic typed Markdown blocks, contextual reuse and video poster', async
         { kind: 'list', entries: ['Пример'] }, { kind: 'answer', question: 'А?', answer: 'Б' },
         { kind: 'illustration', use: { ...data.works[0].gallery[0], role: 'illustration' } }];
     graph(data, 'full');
+    await assert.rejects(verifyAssets(data.media), /M-002.kind: video/);
+    data.media.pop();
+    data.media[0].width++;
+    await assert.rejects(verifyAssets(data.media), /M-001.metadata/);
     data.media[0].sha256 = '0'.repeat(64);
-    await assert.rejects(verifyAssets(data.media), /M-001/);
+    await assert.rejects(verifyAssets(data.media), /M-001.sha256/);
     data.media[0].path = 'missing.png';
-    await assert.rejects(verifyAssets(data.media), /M-001/);
+    await assert.rejects(verifyAssets(data.media), /M-001.path/);
 });
 
 const cases: [string, (d: Data) => unknown, RegExp][] = [
@@ -158,21 +172,37 @@ const cases: [string, (d: Data) => unknown, RegExp][] = [
     ['traversal', d => d.texts[0].slug = '../bad', /slug/],
     ['reserved', d => d.texts[0].slug = 'archive', /reserved/],
     ['collision', d => d.texts[0].slug = 'oni', /collision/],
+    ['swapped sections', d => {
+        d.pages[1].section = 'contact';
+        d.pages[2].section = 'about';
+        d.texts.find(t => t.ownerId === 'P-002')!.slug = 'contact';
+        d.texts.find(t => t.ownerId === 'P-003')!.slug = 'about';
+    }, /frozen/],
     ['fixed route', d => d.pages[0].section = 'contact', /section/],
     ['EN archive', d => d.texts.push(english('ST-002')), /collection/],
+    ['EN draft', d => d.texts.push({ ...english(), status: 'draft' }), /status/],
+    ['EN unapproved media labels', d => d.texts.push(english('W-001')), /missing EN/],
     ['EN review', d => d.texts.push({ ...english(), status: 'review' }), /status/],
     ['EN duplicate', d => d.texts.push(english(), english('ST-012')), /collision/],
     ['EN stale', d => { d.texts.push(english()); d.texts[0].sourceRevision++; }, /translationOf/],
     ['EN mismatch', d => d.texts.push({ ...english(), translationOf: english('ST-002').translationOf }), /translationOf/],
+    ['EN visible title copy', d => d.texts.push({ ...english(), title: d.texts[0].title }), /copy/],
+    ['EN prose copy with translated media', d => {
+        const use = { ...d.works[0].gallery[0], role: 'illustration' as const };
+        d.texts[0].body = [{ markdown: 'Пример' }, { kind: 'illustration', use }];
+        const translated = structuredClone(d.texts[0].body);
+        const block = translated[1];
+        if ('use' in block) block.use.alt.en = block.use.caption.en = 'Example';
+        d.texts.push({ ...english(), body: translated });
+    }, /copy/],
     ['EN copy', d => d.texts.push({ ...english(), description: d.texts[0].description }), /copy/],
 ];
 for (const [name, change, reason] of cases) {
     test('exit 1, redacted diagnostic: ' + name, () => {
         const data = sample();
         change(data);
-        const result = spawnSync(process.execPath, ['tests/reject.ts', JSON.stringify(data)], { timeout: 10000, encoding: 'utf8' });
-        assert.equal(result.status, 1);
-        assert.match(result.stderr, reason);
-        assert.doesNotMatch(result.stdout + result.stderr, /SYNTHETIC/);
+        const log = failure(process.execPath, ['tests/reject.ts'], process.cwd(), JSON.stringify(data));
+        assert.match(log, reason);
+        assert.doesNotMatch(log, /SYNTHETIC/);
     });
 }

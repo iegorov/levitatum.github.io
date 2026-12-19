@@ -4,14 +4,35 @@ import { dataset, type Text } from './schema.ts';
 export function check(ok: unknown, field: string, reason: string): asserts ok {
     if (!ok) throw Error(field + ': ' + reason);
 }
-export function unique(values: string[], field: string) {
-    check(new Set(values).size === values.length, field, 'duplicate');
+function unique(values: string[], field: string) {
+    const seen = new Map<string, number>();
+    values.forEach((value, position) => {
+        const first = seen.get(value);
+        check(first === undefined, field, 'duplicate at positions ' + first + ', ' + position);
+        seen.set(value, position);
+    });
 }
 function index<T extends { id: string }>(rows: T[]) {
     return new Map(rows.map(row => [row.id, row]));
 }
 
-export function graph(input: unknown, scope: 'sample' | 'full') {
+export function textKey(id: string, locale: Text['locale']) {
+    return id + '/' + locale;
+}
+
+function prose(text: Text) {
+    return text.body?.flatMap(block => {
+        if ('markdown' in block) return [block.markdown];
+        switch (block.kind) {
+            case 'list': return block.entries;
+            case 'heading': return [block.text];
+            case 'answer': return [block.question, block.answer];
+            case 'illustration': return [];
+        }
+    }).join(' ').normalize().replace(/\s+/g, ' ');
+}
+
+function parse(input: unknown) {
     const parsed = dataset.safeParse(input);
     if (!parsed.success) {
         const issue = parsed.error.issues[0];
@@ -22,29 +43,36 @@ export function graph(input: unknown, scope: 'sample' | 'full') {
         const label = typeof id === 'string' && /^(ST|E|T|W|WS|P|M|I)-\d{3,6}$/.test(id) ? id + ' ' : '';
         throw Error(label + (issue.path.join('.') || 'dataset') + ': ' + issue.code);
     }
-    const data = parsed.data;
+    return parsed.data;
+}
+
+export function graph(input: unknown, scope: 'sample' | 'full') {
+    const data = parse(input);
     const { stories, works, entities, workshops, pages, themes, media, items } = data;
-    const owners = [...stories, ...works, ...workshops, ...pages, ...themes];
+    const owners = [...stories, ...works, ...workshops, ...pages, ...themes] as const;
     unique([...owners, ...entities, ...media, ...items].map(row => row.id), 'records.id');
     unique(pages.map(p => p.section), 'pages.section');
     const texts = new Map<string, Text>();
-    const byOwner = index<typeof stories[number] | typeof works[number] | typeof workshops[number] | typeof pages[number] | typeof themes[number]>(owners);
+    const byOwner = index<(typeof owners)[number]>([...owners]);
     for (const text of data.texts) {
-        const key = text.ownerId + '/' + text.locale;
+        const key = textKey(text.ownerId, text.locale);
         check(byOwner.has(text.ownerId), key + '.ownerId', 'missing owner');
         check(!texts.has(key), key + '.locale', 'duplicate');
         check(text.status === 'published', key + '.status', 'not public');
         texts.set(key, text);
     }
     for (const { id } of owners) {
-        const ru = texts.get(id + '/ru');
+        const ru = texts.get(textKey(id, 'ru'));
         check(ru, id + '.ru', 'required');
-        const en = texts.get(id + '/en');
+        const en = texts.get(textKey(id, 'en'));
         if (en?.locale === 'en') {
             check(en.translationOf.ownerId === id && en.translationOf.sourceRevision === ru.sourceRevision,
                 id + '.translationOf', 'wrong or stale original');
-            check(en.description !== ru.description && (!ru.body || (en.body &&
-                JSON.stringify(en.body) !== JSON.stringify(ru.body))), id + '.en', 'missing translation or copy');
+            const original = prose(ru);
+            const translated = prose(en);
+            check(en.title !== ru.title && en.description !== ru.description &&
+                (!ru.body || (en.body && (!original || (translated && translated !== original)))),
+                id + '.en', 'missing translation or copy');
         }
     }
 
@@ -89,7 +117,7 @@ export function graph(input: unknown, scope: 'sample' | 'full') {
     }
     for (const card of cards.values()) {
         check(card.gallery.every(u => u.role !== 'illustration'), card.id + '.gallery', 'invalid role');
-        uses(card.id, card.gallery, texts.has(card.id + '/en'));
+        uses(card.id, card.gallery, texts.has(textKey(card.id, 'en')));
     }
     for (const text of texts.values()) {
         const illustrations = text.body?.flatMap(b => 'kind' in b && b.kind === 'illustration' ? [b.use] : []) ?? [];
