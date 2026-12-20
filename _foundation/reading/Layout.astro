@@ -1,8 +1,8 @@
 ---
 import css from './book.css?inline';
 import type { Metadata } from './seo.ts';
-interface Props { meta?: Metadata, name: string, current: string, collection: boolean }
-const { meta, name, current } = Astro.props;
+interface Props { title?: string, meta?: Metadata, name: string, current: string, collection: boolean }
+const { title, meta, name, current } = Astro.props;
 ---
 <!doctype html>
 <html lang="ru">
@@ -10,13 +10,13 @@ const { meta, name, current } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>{meta?.title ?? 'Ошибка 404 · ' + name}</title>
+    <title>{meta?.title ?? (title === name ? name : (title ?? 'Ошибка 404') + ' · ' + name)}</title>
     {meta ? <>
         <meta name="description" content={meta.description} />
         <link rel="canonical" href={meta.canonical} />
         {meta.verification && <meta name="yandex-verification" content={meta.verification} />}
         {Object.entries(meta.og).map(([key,value]) => <meta property={'og:'+key} content={String(value)} />)}
-    </> : <meta name="robots" content="noindex" />}
+    </> : !title && <meta name="robots" content="noindex" />}
     <link rel="preload" href="/Neucha-Regular.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
     <style is:inline set:html={css}></style>
 </head>

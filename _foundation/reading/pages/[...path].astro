@@ -8,13 +8,14 @@ import Layout from '../Layout.astro';
 import Contents from '../Contents.astro';
 import { book } from '../data.ts';
 
-import { metadata } from '../seo.ts';
+import { metadata, registry } from '../seo.ts';
 
 export async function getStaticPaths() {
     const data = await book();
-    return metadata(data).map(meta => ({
-        params: { path: meta.path.slice(1, -1) || undefined },
-        props: { ...data, url:meta.path, meta },
+    const details = data.collection ? metadata(data) : [];
+    return registry(data).map(({path}) => ({
+        params: { path: path.slice(1, -1) || undefined },
+        props: { ...data, url: path, meta: details.find(item => item.path === path) },
     }));
 }
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
@@ -31,7 +32,7 @@ const start = copy.start.map(id => entries.find(e => e.id === id)!);
 const first = articles.flatMap(e => e.blocks).find(b => b.kind === 'image')?.mediaId;
 const coverSize = '(max-width: 740px) min(76vw, 350px), min(39vw, 510px)';
 ---
-<Layout meta={Astro.props.meta} name={copy.name} current={url} collection={!!collection}>
+<Layout title={title} meta={Astro.props.meta} name={copy.name} current={url} collection={!!collection}>
     {section && collection && <Collection {collection} {title} {work} {url} />}
     {home && <section class="intro">
         <div><div class="line">Истории и рисунки</div><h1>{title}</h1>

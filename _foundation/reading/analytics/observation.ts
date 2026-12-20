@@ -54,8 +54,9 @@ export function observe(emit: (goal: Goal) => boolean, storage?: StoragePort) {
             reset();
             seen.clear();
         }
+        const persist = restore || wall - last >= 1000 || wall < last;
         last = wall;
-        save();
+        if (persist) save();
     }
     function once(flag: string, goal: Goal) {
         if (!seen.has(flag) && emit(goal)) {
@@ -77,6 +78,10 @@ export function observe(emit: (goal: Goal) => boolean, storage?: StoragePort) {
             previous = undefined;
         }
         for (const { id, ratio } of current) {
+            if (id.startsWith('ST-') && id !== active) {
+                starts.delete(id);
+                continue;
+            }
             if (ratio < 0.5 || seen.has('view:' + id)) continue;
             if (!starts.has(id)) starts.set(id, now);
             if (now - starts.get(id)! >= 2000) {
@@ -97,5 +102,5 @@ export function observe(emit: (goal: Goal) => boolean, storage?: StoragePort) {
         if (elapsed >= 30000 && deepest >= 0.75)
             once('read:' + active, { name: 'story_read_engaged', story: active });
     }
-    return { activity, sample, pause, reset };
+    return { activity, sample, pause, save };
 }

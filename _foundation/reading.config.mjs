@@ -42,8 +42,10 @@ export default defineConfig({
             name: 'reading-assets',
             hooks: {
                 'astro:build:done': async ({ dir }) => {
-                    writeFileSync(new URL('sitemap.xml', dir), sitemap(await book()));
-                    writeFileSync(new URL('robots.txt', dir), robots);
+                    if (!root || process.env.LEV_CATALOG === '1') {
+                        writeFileSync(new URL('sitemap.xml', dir), sitemap(await book()));
+                        writeFileSync(new URL('robots.txt', dir), robots);
+                    }
                     writeFileSync(new URL('Neucha-Regular.ttf', dir), font);
                     writeFileSync(new URL('Neucha-OFL.txt', dir), read('reading/Neucha-OFL.txt'));
                     for (const row of gallery) {

@@ -18,6 +18,8 @@ with tempfile.TemporaryDirectory() as directory:
         ('index.html', '</head>', '<link rel="canonical" href="/"></head>'),
         ('index.html', 'https://levitatum.ru/', 'https://levitatum.ru.example/'),
         ('index.html', 'og:image"', 'og:wrong"'),
+        ('index.html', 'property="og:image"', 'name="og:image"'),
+        ('index.html', 'name="description"', 'property="description"'),
         ('index.html', '#main', '#missing'),
         ('index.html', 'sample.png', 'bad.png'),
         ('index.html', 'sample.avif', 'bad.avif'),
@@ -42,4 +44,13 @@ with tempfile.TemporaryDirectory() as directory:
         else:
             raise AssertionError(old)
         path.write_text(data)
-print('Rejected 15 corrupted releases')
+    soft = root / 'missing/unknown/index.html'
+    soft.parent.mkdir(parents=True)
+    shutil.copyfile(root / '404.html', soft)
+    try:
+        crawl(root, paths)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError('Accepted soft 404')
+print('Rejected 18 corrupted releases')

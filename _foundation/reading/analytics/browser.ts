@@ -4,7 +4,8 @@ import { observe, type Block } from './observation.ts';
 
 type Permission = { approved: boolean; allowed: boolean; sdkVerified: boolean; counter: number };
 type Counter = (counter: number, method: 'init' | 'reachGoal', value: string | object, params?: object) => void;
-const installed = new WeakSet<Document>();
+const installed = Symbol.for('levitatum.analytics');
+type ObservedDocument = Document & { [installed]?: boolean };
 
 export function connect(
     site: string,
@@ -88,10 +89,10 @@ export function activation(a: HTMLAnchorElement, path: string, c: Contract): Goa
 
 // No SDK or credentials are bundled. A reviewed loader must be supplied after approval.
 export function install(contract: Contract, load: () => Counter, permission?: Permission) {
-    if (installed.has(document)) return;
+    if ((document as ObservedDocument)[installed]) return;
     const send = connect(location.origin, permission, contract, load);
     if (!send) return;
-    installed.add(document);
+    (document as ObservedDocument)[installed] = true;
     let storage;
     try {
         storage = window.sessionStorage;
@@ -122,7 +123,11 @@ export function install(contract: Contract, load: () => Counter, permission?: Pe
         if (document.visibilityState === 'visible' && document.hasFocus()) reader.activity(Date.now());
         sample();
     }
+    let frame = 0;
     function stop() {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        reader.save();
         clearInterval(timer);
         timer = undefined;
         reader.pause();
@@ -144,7 +149,18 @@ export function install(contract: Contract, load: () => Counter, permission?: Pe
     addEventListener('blur', stop);
     addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
-    for (const name of ['scroll', 'pointerdown', 'keydown', 'resize', 'hashchange'])
+    addEventListener(
+        'scroll',
+        () => {
+            if (!frame)
+                frame = requestAnimationFrame(() => {
+                    frame = 0;
+                    activity();
+                });
+        },
+        { passive: true },
+    );
+    for (const name of ['pointerdown', 'keydown', 'resize', 'hashchange'])
         addEventListener(name, activity, { passive: true });
     document.addEventListener('click', (e) => {
         if (!e.isTrusted || e.defaultPrevented || !(e.target instanceof Element)) return;

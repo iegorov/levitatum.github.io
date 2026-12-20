@@ -88,6 +88,27 @@ export async function exercise(browser, host, headers) {
         await wait(2400);
         assert(goals().some((row) => row[2] === 'story_view' && row[3].story === id));
     }
+    assert.equal(count('story_view'), 3, JSON.stringify(goals()));
+    // Exercise Chromium lifecycle handlers, not just the timer state machine.
+    await open(data.stories[story]);
+    await p.evaluate(() => {
+        window.states = [];
+        document.addEventListener('visibilitychange', () => window.states.push(document.hidden));
+        const body = document.querySelector('article');
+        scrollTo(0, body.offsetTop + body.offsetHeight - innerHeight + 1);
+    });
+    const session = await p.createCDPSession();
+    await wait(1200);
+    await session.send('Page.setWebLifecycleState', { state: 'frozen' });
+    await wait(4500);
+    await session.send('Page.setWebLifecycleState', { state: 'active' });
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    assert.deepEqual(await p.evaluate(() => window.states), [true, false]);
+    await wait(26500);
+    assert.equal(count('story_read_engaged'), 0);
+    await wait(3500);
+    assert.equal(count('story_read_engaged'), 1);
+    assert.equal(count('story_view'), 3, JSON.stringify(goals()));
     await open('/ru/workshop/');
     await wait(2300);
     assert(goals().some((r) => r[2] === 'work_view' && r[3].section === 'workshop'));
@@ -108,5 +129,6 @@ export async function exercise(browser, host, headers) {
         ),
     );
     console.log('Intercepted mock calls', JSON.stringify(wire.map((r) => r.body)));
+    await session.detach();
     await p.close();
 }

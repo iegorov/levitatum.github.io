@@ -85,6 +85,7 @@ class Document(HTMLParser):
                 continue
             key = a.get('property') or a.get('name')
             assert key and key not in meta and a['content'].strip()
+            assert set(a) == {'property' if key.startswith('og:') else 'name', 'content'}
             meta[key] = a['content']
         assert meta.pop('referrer') == 'no-referrer' and meta.pop('viewport')
         if path == ERROR:

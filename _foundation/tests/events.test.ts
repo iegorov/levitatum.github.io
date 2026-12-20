@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { observe } from '../reading/analytics/observation.ts';
@@ -61,10 +63,11 @@ test('hidden pauses, loss of article and return, no pre-view or background time'
 test('two articles, one active, restart progress on switch', () => {
     const { tick, goals } = setup();
     for (const ms of [0, 2000, 31000]) tick(ms, block(), block(second));
+    assert.deepEqual(goals, [{ name: 'story_view', story: first }]);
     tick(32000, block(second));
     tick(33000, block());
     tick(62999, block());
-    assert.equal(goals.length, 2);
+    assert.equal(goals.length, 1);
     tick(63000, block());
     assert.deepEqual(goals.at(-1), { name: 'story_read_engaged', story: first });
 });
@@ -145,17 +148,42 @@ test('default off, strict runtime, errors contained', () => {
     const send = connect(site, ok, data, () => load);
     assert.equal(send, undefined);
 });
-test('six goals, projection and synthetic serialized transport', async () => {
-    const requests: Request[] = [];
-    const send = connect(site, ok, data, () => (...args) => {
-        requests.push(
-            new Request('https://mock.invalid/', {
-                method: 'POST',
-                body: JSON.stringify(args),
-                referrerPolicy: 'no-referrer',
-            }),
-        );
-    })!;
+test('six goals, real HTTP over loopback, no unexpected fetch', async (t) => {
+    const requests: string[] = [];
+    const pending: Promise<Response>[] = [];
+    const server = createServer(async (req, res) => {
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        requests.push(JSON.stringify([req.method, req.url, req.headers, JSON.parse(body)]));
+        res.writeHead(204).end();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => server.close());
+    const address = server.address();
+    assert(address && typeof address !== 'string');
+    const target = 'http://127.0.0.1:' + address.port + '/mock';
+    const transport = globalThis.fetch;
+    const spy = t.mock.method(globalThis, 'fetch', (url: string, options: RequestInit) => {
+        assert.equal(url, target);
+        return transport(url, options);
+    });
+    const load =
+        () =>
+        (...args: unknown[]) => {
+            pending.push(
+                fetch(target, {
+                    method: 'POST',
+                    body: JSON.stringify(args),
+                    referrerPolicy: 'no-referrer',
+                    redirect: 'error',
+                }),
+            );
+        };
+    connect(site, undefined, data, load);
+    connect('http://localhost', ok, data, load);
+    assert.equal(spy.mock.callCount(), 0);
+    const send = connect(site, ok, data, load)!;
     const pair = { story: first, work: 'W-001' };
     const goals: Goal[] = [
         { name: 'story_view', story: first },
@@ -177,7 +205,15 @@ test('six goals, projection and synthetic serialized transport', async () => {
         { name: 'contact_click', work: 'I-001' },
     ])
         assert(!send(goal as Goal));
+    await Promise.all(pending);
+    assert.equal(spy.mock.callCount(), 8);
     assert.equal(requests.length, 8);
-    for (const r of requests) assert(!/PRIVATE|http|session|referrer|message/.test(await r.text()));
+    for (const r of requests) {
+        const [method, path, headers, args] = JSON.parse(r);
+        assert.equal(method, 'POST');
+        assert.equal(path, '/mock');
+        assert(!headers.referer && !headers.cookie);
+        assert(!/PRIVATE|http|session|referrer|message/.test(JSON.stringify(args)));
+    }
     assert.deepEqual(payload(data, goals[4]), { locale: 'ru', section: 'workshop', work: 'WS-001' });
 });
