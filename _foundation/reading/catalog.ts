@@ -116,6 +116,7 @@ export function catalog(entries: Entry[], value: unknown, photos: Photo[], desti
         const stories =
             'storyIds' in c
                 ? c.storyIds.map((id) => ({
+                      id,
                       title: entries.find((e) => e.id === id)!.title,
                       href: map.href(id, 'ru')!,
                   }))

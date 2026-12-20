@@ -15,7 +15,7 @@ const grid = '(max-width: 620px) 90vw, (max-width: 960px) 42vw, min(28vw, 378px)
     {!index && !work && cards.length > 0 && <p>Самостоятельные работы автора за пределами мира Левитатума</p>}
     {cards.length === 0 ? <div class="letter">
         <p>{contact.instruction}</p>
-        <a class="start" href={contact.url} rel="noreferrer noopener">{contact.label} ↗</a>
+        <a class="start" data-contact href={contact.url} rel="noreferrer noopener">{contact.label} ↗</a>
     </div> : <div class={work ? 'portrait' : 'shelf'}>
         {cards.map((card,i) => <section id={card.slug} data-card={card.id}>
             <div>
@@ -32,10 +32,10 @@ const grid = '(max-width: 620px) 90vw, (max-width: 960px) 42vw, min(28vw, 378px)
                     {card.materials && <p>Материалы · {card.materials}</p>}
                     {card.technique && <p>Техника · {card.technique}</p>}
                     {card.size && <p>Ширина × высота · {card.size}</p>}
-                    {card.stories.map(s => <p><a data-story-link href={s.href}>Читать «{s.title}» →</a></p>)}
+                    {card.stories.map(s => <p><a data-story-link={s.id} href={s.href}>Читать «{s.title}» →</a></p>)}
                     <div class="inquiry">
                         <p>Укажите в сообщении «{card.title}»{card.instances.length ? ' и номер экземпляра · '+card.instances.join(', ') : ''}.</p>
-                        <a href={contact.url} rel="noreferrer noopener" aria-label={contact.label+' · '+card.title}>{contact.label} ↗</a>
+                        <a data-contact href={contact.url} rel="noreferrer noopener" aria-label={contact.label+' · '+card.title}>{contact.label} ↗</a>
                     </div>
                 </>}
             </div>

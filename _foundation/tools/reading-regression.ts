@@ -23,7 +23,8 @@ const { rows, entries } = await checkRun(root, 'run-a', dist, [
     ...urls.map(pathOf),
     ...photos.flatMap((p) => p.files.map((f) => f.path)),
     'Neucha-Regular.ttf',
-    'Neucha-OFL.txt',
+    'Neucha-OFL.txt', '404.html',
+    ...(collection ? ['sitemap.xml', 'robots.txt'] : []),
 ]);
 assert.equal(
     digest(readFileSync(join(dist, 'Neucha-Regular.ttf'))),

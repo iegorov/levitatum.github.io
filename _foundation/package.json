@@ -14,7 +14,7 @@
         "test": "node --test --test-isolation=none tests/*.test.ts",
         "build": "astro build",
         "reading": "astro build --config reading.config.mjs",
-        "smoke": "node tests/smoke.ts && npm run reading && node tests/reading-smoke.ts"
+        "smoke": "node tests/smoke.ts && npm run reading && node tests/reading-smoke.ts && python3 -B tools/crawl.py && python3 -B tests/reject.py"
     },
     "dependencies": {
         "astro": "7.5.2",

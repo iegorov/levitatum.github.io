@@ -1,0 +1,12 @@
+---
+import Layout from '../Layout.astro';
+import { book } from '../data.ts';
+const {copy,collection} = await book();
+---
+<Layout name={copy.name} current="/404.html" collection={!!collection}>
+    <section class="note">
+        <h1>Страница не найдена</h1>
+        <p>Ошибка 404. Проверьте адрес или выберите историю в оглавлении.</p>
+        <a class="start" href="/#all">Все истории</a>
+    </section>
+</Layout>

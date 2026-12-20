@@ -15,7 +15,7 @@ assert.deepEqual(
     [
         ...urls.map(pathOf),
         'Neucha-Regular.ttf',
-        'Neucha-OFL.txt',
+        'Neucha-OFL.txt', '404.html', 'sitemap.xml', 'robots.txt',
         'sample.avif',
         'sample.webp',
         'sample.png',
