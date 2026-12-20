@@ -34,6 +34,9 @@ jobs:
           npm ci --strict-peer-deps --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
+      - run: |
+          bash tests/media-tools.sh "$RUNNER_TEMP/video"
+          echo "$RUNNER_TEMP/video" >> "$GITHUB_PATH"
       - run: npm test
       - run: npm run build
       - run: npm run smoke

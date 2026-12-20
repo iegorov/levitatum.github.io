@@ -1,7 +1,11 @@
 import { graph, check, textKey } from './graph.ts';
-import { history, type Text } from './schema.ts';
+import { history, type Story, type Text } from './schema.ts';
 
 type Locale = Text['locale'];
+export function storyHref(owner: Pick<Story, 'publicationMode' | 'legacyAnchor'>) {
+    return '/ru/stories/' + (owner.publicationMode === 'page' ? owner.legacyAnchor + '/' : 'archive/#' + owner.legacyAnchor);
+}
+
 const reserved = new Set(['archive', 'world', 'works', 'workshop', 'stories', 'about', 'contact', 'index', 'ru', 'en']);
 export function routes(input: unknown, previous: unknown, release: 'R1' | 'R1.1', scope: 'full' | 'sample' = 'full') {
     const { texts, byOwner, data, worksByEntity, worksByStory } = graph(input, scope);
@@ -30,8 +34,7 @@ export function routes(input: unknown, previous: unknown, release: 'R1' | 'R1.1'
                 check(owner.publicationMode === 'page', key, 'no EN collection');
                 return '/en/stories/' + slug + '/';
             }
-            return '/ru/stories/' + (owner.publicationMode === 'page' ? '' : 'archive/#') + owner.legacyAnchor +
-                (owner.publicationMode === 'page' ? '/' : '');
+            return storyHref(owner);
         }
         if ('storyIds' in owner) {
             claim(key, locale + '/works/' + slug);

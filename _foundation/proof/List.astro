@@ -1,0 +1,5 @@
+---
+import type { Item } from '../tools/model.ts';
+interface Props { items: Item[] }
+---
+<ul>{Astro.props.items.map(item => <li>{item.text}{item.children.length > 0 && <Astro.self items={item.children} />}</li>)}</ul>

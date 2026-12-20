@@ -1,0 +1,28 @@
+---
+import type { InferGetStaticPropsType } from 'astro';
+import { join } from 'node:path';
+import { workspace, loadCorpus } from '../../tools/corpus.ts';
+import { storyHref } from '../../src/lib/routes.ts';
+import Article from '../Article.astro';
+
+export async function getStaticPaths() {
+    const root = workspace(process.env.LEV_PRIVATE!);
+    const { entries, media } = await loadCorpus(join(root, 'corpus-a'));
+    const paths = new Set(entries.map(e => storyHref(e).split('#')[0]));
+    return [undefined, ...paths].map(url => ({
+        params: { path: url?.slice(1, -1) },
+        props: { media, toc: url ? [] : entries, articles: entries.filter(e => storyHref(e).split('#')[0] === url) },
+    }));
+}
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { toc, articles, media } = Astro.props;
+---
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8" /><title>Проверка корпуса</title></head>
+<body>
+{toc.length > 0 && <nav><ol>{toc.map(e =>
+    <li><a id={e.legacyAnchor} href={storyHref(e)}>{e.menuLabel}</a></li>)}</ol></nav>}
+{articles.map(e => <Article entry={e} media={media} />)}
+</body>
+</html>
