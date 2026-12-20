@@ -1,0 +1,24 @@
+---
+import css from './book.css?inline';
+interface Props { title: string, name: string, current: string }
+const { title, name, current } = Astro.props;
+---
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title === name ? name : title + ' · ' + name}</title>
+    <link rel="preload" href="/Neucha-Regular.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+    <style is:inline set:html={css}></style>
+</head>
+<body>
+    <a class="skip" href="#main">К содержанию</a>
+    <header>
+        <a class="mark" href="/" aria-current={current === '/' ? 'page' : undefined}>{name}</a>
+        <nav aria-label="Основное"><a href="/#all" aria-current={current.startsWith('/ru/stories/') ? 'true' : undefined}>Истории</a><a href="/ru/world/" aria-current={current === '/ru/world/' ? 'page' : undefined}>О мире</a><a href="/ru/about/" aria-current={current === '/ru/about/' ? 'page' : undefined}>Об авторе</a></nav>
+    </header>
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer><a href="/">На главную</a><small aria-hidden="true">·</small><a href="#main">Наверх ↑</a></footer>
+</body>
+</html>
