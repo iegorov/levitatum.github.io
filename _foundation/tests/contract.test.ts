@@ -122,7 +122,7 @@ test('synthetic typed Markdown blocks, contextual reuse and video poster', async
         { kind: 'list', entries: ['Пример'] }, { kind: 'answer', question: 'А?', answer: 'Б' },
         { kind: 'illustration', use: { ...data.works[0].gallery[0], role: 'illustration' } }];
     graph(data, 'full');
-    await assert.rejects(verifyAssets(data.media), /M-002.kind: video/);
+    await assert.rejects(verifyAssets(data.media), /M-002.path/);
     data.media.pop();
     data.media[0].width++;
     await assert.rejects(verifyAssets(data.media), /M-001.metadata/);

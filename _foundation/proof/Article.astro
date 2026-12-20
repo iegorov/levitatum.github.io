@@ -1,0 +1,19 @@
+---
+import type { Entry, Original } from '../tools/model.ts';
+import List from './List.astro';
+interface Props { entry: Entry, media: Map<string, Original> }
+const { entry: e, media } = Astro.props;
+---
+<article id={e.legacyAnchor} data-story={e.id}>
+    <h2>{e.title}</h2>
+    {e.blocks.map(b => {
+        if (b.kind === 'paragraph') return <p>{b.text}</p>;
+        if (b.kind === 'subtitle') return <i>{b.text}</i>;
+        if (b.kind === 'list') return <List items={b.items} />;
+        const m = media.get(b.mediaId)!;
+        const dims = { width: m.width, height: m.height, 'data-media': m.id };
+        if (b.kind === 'video') return <video {...dims} controls preload="metadata"><source src={'/' + m.path} type="video/mp4" /></video>;
+        if (b.kind === 'answer') return <details><summary>{b.question}</summary><img {...dims} src={'/' + m.path} alt={b.alt} /></details>;
+        return <img {...dims} src={'/' + m.path} alt={b.alt} />;
+    })}
+</article>
