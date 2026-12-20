@@ -24,9 +24,13 @@ export const routes = baseline.map((s, i) => ({
 export const urls = [...new Set(['/', '/ru/world/', '/ru/about/', ...routes.map((r) => r.href.split('#')[0])])];
 export const pathOf = (url: string) => url.slice(1) + 'index.html';
 
-function checkCover(picture: Element, view: View) {
+function checkCover(
+    picture: Element,
+    view: View,
+    first = true,
+    sizes = '(max-width: 740px) min(76vw, 350px), min(39vw, 510px)',
+) {
     const fallback = view.files.at(-1)!;
-    const sizes = '(max-width: 740px) min(76vw, 350px), min(39vw, 510px)';
     const srcset = (format: string) =>
         view.files
             .filter((f) => f.format === format)
@@ -47,14 +51,17 @@ function checkCover(picture: Element, view: View) {
             width: String(fallback.width),
             height: String(fallback.height),
             style: 'max-width:100%;height:auto',
-            loading: 'eager',
-            fetchpriority: 'high',
+            loading: first ? 'eager' : 'lazy',
+            ...(first ? { fetchpriority: 'high' } : {}),
         },
     ]);
 }
 
-export function checkPages(pages: Map<string, string>, { copy, prepared }: Pick<Book, 'copy' | 'prepared'>) {
-    assert.deepEqual([...pages.keys()].sort(), [...urls].sort());
+export function checkPages(
+    pages: Map<string, string>,
+    { copy, prepared, collection }: Pick<Book, 'copy' | 'prepared' | 'collection'>,
+) {
+    assert.deepEqual([...pages.keys()].sort(), [...urls, ...(collection?.urls ?? [])].sort());
     const ids = new Map<string, Set<string>>();
     const links: [string, string][] = [];
     const results = new Map<string, Element[]>();
@@ -83,6 +90,10 @@ export function checkPages(pages: Map<string, string>, { copy, prepared }: Pick<
         for (const a of anchors) {
             const href = attr(a, 'href');
             assert(href && content(a).trim());
+            if (collection && href === collection.contact.url) {
+                assert.equal(attr(a, 'rel'), 'noreferrer noopener');
+                continue;
+            }
             const [path, hash] = href.split('#');
             links.push([path || url, hash]);
         }
@@ -122,6 +133,57 @@ export function checkPages(pages: Map<string, string>, { copy, prepared }: Pick<
                 );
             results.set(url, articles);
         }
+        if (collection) {
+            const cards =
+                url === '/ru/works/'
+                    ? collection.world
+                    : url === '/ru/workshop/'
+                      ? collection.studio
+                      : collection.world.filter((c) => c.href === url);
+            const index = url === '/ru/works/';
+            const nodes = all.filter((n) => attr(n, 'data-card'));
+            assert.deepEqual(
+                nodes.map((n) => attr(n, 'data-card')),
+                cards.map((c) => c.id),
+            );
+            assert.equal(
+                anchors.filter((a) => attr(a, 'href') === collection.contact.url).length,
+                index ? 0 : url === '/ru/contact/' ? 1 : cards.length,
+            );
+            for (const [i, c] of cards.entries()) {
+                const node = nodes[i];
+                assert(content(node).includes(c.title));
+                assert.deepEqual(
+                    select(node, 'a').map((a) => attr(a, 'href')),
+                    index ? [c.href] : [...c.stories.map((s) => s.href), collection.contact.url],
+                );
+                const photos = index ? c.gallery.slice(0, 1) : c.gallery;
+                const sizes =
+                    c.href === url
+                        ? '(max-width: 740px) 90vw, min(44vw, 580px)'
+                        : '(max-width: 620px) 90vw, (max-width: 960px) 42vw, min(28vw, 378px)';
+                const pictures = select(node, 'picture');
+                assert.equal(pictures.length, photos.length);
+                photos.forEach((p, j) => checkCover(pictures[j], p, !i && !j, sizes));
+            }
+            for (const e of expected) {
+                const related = all.filter((n) => attr(n, 'data-story') === e.id);
+                assert.deepEqual(
+                    related.flatMap((n) => select(n, 'a').map((a) => attr(a, 'href'))).sort(),
+                    collection.world
+                        .filter((c) => c.stories.some((s) => s.href === e.href))
+                        .map((c) => c.href)
+                        .sort(),
+                );
+            }
+            if (collection.urls.includes(url)) {
+                assert.equal(
+                    select(doc, 'img').length,
+                    cards.reduce((n, c) => n + (index ? 1 : c.gallery.length), 0),
+                );
+                continue;
+            }
+        }
         const actual = new Set(articles.flatMap(walk));
         for (const el of all) {
             if (['p', 'ul', 'i', 'figure', 'picture', 'video'].includes(el.tagName) && expected.length)
@@ -131,10 +193,7 @@ export function checkPages(pages: Map<string, string>, { copy, prepared }: Pick<
                 !['a', 'title', 'style', 'small', 'h1', 'h2', 'summary', 'p', 'b'].includes(el.tagName) &&
                 attr(el, 'class') !== 'line'
             ) {
-                assert(
-                    !el.childNodes.some((n) => 'value' in n && n.value.trim()),
-                    'Unexpected text outside article',
-                );
+                assert(!el.childNodes.some((n) => 'value' in n && n.value.trim()), 'Unexpected text outside article');
             }
         }
         if (!expected.length) {

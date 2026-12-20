@@ -1,3 +1,5 @@
+import { catalog, type Catalog } from './catalog.ts';
+import { example } from './example.ts';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { baseline } from '../src/lib/baseline.ts';
@@ -24,7 +26,12 @@ export const editorial = z.strictObject({
         ),
     cover: z.string().regex(/^M-\d{3}$/),
 });
-export type Book = { entries: Entry[]; prepared: Map<string, View>; copy: z.infer<typeof editorial> };
+export type Book = {
+    collection?: Catalog;
+    entries: Entry[];
+    prepared: Map<string, View>;
+    copy: z.infer<typeof editorial>;
+};
 
 export async function book(): Promise<Book> {
     if (!process.env.LEV_PRIVATE) return sample();
@@ -34,7 +41,16 @@ export async function book(): Promise<Book> {
     const { rows, mode }: { rows: Record06[]; mode: string } = JSON.parse(read(join(root, 'run-a/manifest.json')));
     if (mode !== 'approved' || !rows.some((r) => r.id === copy.cover && r.role === 'illustration'))
         throw Error('Unapproved cover');
-    return { entries, prepared: new Map(rows.map((r) => [r.id, view(r)])), copy };
+    const collection =
+        process.env.LEV_CATALOG === '1'
+            ? catalog(
+                  entries,
+                  JSON.parse(read(join(root, 'catalog.json'))),
+                  JSON.parse(read(join(root, 'gallery-a/manifest.json'))).rows,
+                  read(join(root, 'verified-destination.txt')).trim(),
+              )
+            : undefined;
+    return { entries, collection, prepared: new Map(rows.map((r) => [r.id, view(r)])), copy };
 }
 
 export function sample(): Book {
@@ -66,6 +82,7 @@ export function sample(): Book {
     const prepared = new Map(['M-001', 'M-002'].map((id) => [id, { id, files, ru: 'Прямоугольник' }]));
     return {
         entries,
+        collection: example(entries, prepared.get('M-001')!).build(),
         prepared,
         copy: {
             name: 'Пример',

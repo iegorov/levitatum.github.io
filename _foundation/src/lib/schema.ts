@@ -52,11 +52,13 @@ const entity = object({
 const gallery = z.array(use).min(1);
 const work = object({
     id: workId, entityIds: z.array(entityId), storyIds: z.array(storyId).min(1),
-    gallery, materials: z.array(line).min(1),
+    gallery, materials: z.array(line).min(1).nullable(), technique: line.optional(),
     dimensions: object({ width: z.number().positive(), height: z.number().positive(),
         unit: z.enum(['mm', 'cm', 'm']) }).nullable(),
 });
-const workshop = object({ id: workshopId, category: slug, gallery });
+const workshop = object({ id: workshopId, category: slug, categoryLabel: line.optional(), gallery,
+    materials: work.shape.materials.optional(), dimensions: work.shape.dimensions.optional(),
+    technique: line.optional() });
 const currencies = new Set<string>(Intl.supportedValuesOf('currency'));
 const price = object({ minor: positive, currency: z.string().refine(code => currencies.has(code)) });
 const availability = z.enum(['available', 'sold']);
