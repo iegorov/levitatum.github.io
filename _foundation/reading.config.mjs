@@ -1,3 +1,5 @@
+import { book } from './reading/data.ts';
+import { robots, sitemap } from './reading/seo.ts';
 import { verifyGallery } from './tools/gallery.ts';
 import { readFile } from './tools/check-media.ts';
 import { defineConfig } from 'astro/config';
@@ -40,6 +42,8 @@ export default defineConfig({
             name: 'reading-assets',
             hooks: {
                 'astro:build:done': async ({ dir }) => {
+                    writeFileSync(new URL('sitemap.xml', dir), sitemap(await book()));
+                    writeFileSync(new URL('robots.txt', dir), robots);
                     writeFileSync(new URL('Neucha-Regular.ttf', dir), font);
                     writeFileSync(new URL('Neucha-OFL.txt', dir), read('reading/Neucha-OFL.txt'));
                     for (const row of gallery) {
