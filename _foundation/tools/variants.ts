@@ -5,17 +5,32 @@ import { digest } from '../src/lib/assets.ts';
 import { check } from '../src/lib/graph.ts';
 
 export const settings = {
-    widths: [320, 640, 960, 1280], webp: { lossless: true, exact: true }, avif: { lossless: true, effort: 1 },
-    jpeg: { quality: 98, chromaSubsampling: '4:4:4' }, png: {},
+    widths: [320, 640, 960, 1280],
+    widthRatio: 0.8,
+    maxRms: 4,
+    lossy: {
+        avif: { quality: 75, effort: 4, chromaSubsampling: '4:4:4' },
+        webp: { quality: 88, effort: 4 },
+        jpeg: { quality: 90, chromaSubsampling: '4:4:4' },
+    },
+    lossless: {
+        avif: { lossless: true, effort: 1 },
+        webp: { lossless: true, exact: true },
+        png: {},
+    },
 };
 type Format = 'png' | 'jpeg' | 'avif' | 'webp' | 'mp4';
 export type File = {
     path: string, format: Format, mime: string, width: number, height: number, bytes: number, sha256: string,
 };
 
+export function isLossless(meta: { format?: string, hasAlpha?: boolean }, photo: boolean, poster = false) {
+    return poster || Boolean(meta.hasAlpha) || (!photo && meta.format === 'png');
+}
+
 export function widths(native: number) {
     return [...settings.widths.filter(w => w < native), Math.min(native, 1280)]
-        .filter((w, i, all) => i === all.length - 1 || w <= all.at(-1)! * 0.9);
+        .filter((w, i, all) => i === all.length - 1 || w <= all.at(-1)! * settings.widthRatio);
 }
 
 export function save(dir: string, id: string, format: Format, bytes: Buffer, width: number, height: number): File {
@@ -27,7 +42,7 @@ export function save(dir: string, id: string, format: Format, bytes: Buffer, wid
     return { path, format, mime, width, height, bytes: bytes.length, sha256 };
 }
 
-export async function verifyImage(bytes: Buffer, file: File, reference: Buffer) {
+export async function verifyImage(bytes: Buffer, file: File, reference: Buffer, lossless = true) {
     const image = sharp(bytes, { failOn: 'warning' });
     const m = await image.metadata();
     check(m.mediaType === file.mime && m.width === file.width && m.height === file.height &&
@@ -36,14 +51,14 @@ export async function verifyImage(bytes: Buffer, file: File, reference: Buffer) 
         !m.hasProfile && !m.xmpAsString, file.path, 'unexpected metadata');
     const pixels = await image.raw().toBuffer();
     check(pixels.length === reference.length, file.path, 'channels');
-    if (file.format !== 'jpeg') {
+    if (lossless) {
         check(pixels.equals(reference), file.path, 'lossless pixel mismatch');
         return 0;
     }
     let error = 0;
     for (let i = 0; i < pixels.length; i++) error += (pixels[i] - reference[i]) ** 2;
     const rms = Math.sqrt(error / pixels.length);
-    check(rms < 4, file.path, 'excessive JPEG error');
+    check(rms < settings.maxRms, file.path, 'excessive encoding error');
     return rms;
 }
 
@@ -54,7 +69,8 @@ export async function variants(dir: string, id: string, input: Buffer, photo: bo
         ['srgb', 'b-w'].includes(m.space) && m.depth === 'uchar', id, 'unsupported source');
     await source.clone().raw().toBuffer();
     const { width, height } = m.autoOrient;
-    const fallback = photo && !m.hasAlpha ? 'jpeg' : 'png';
+    const lossless = isLossless(m, photo, poster);
+    const fallback = lossless ? 'png' : 'jpeg';
     const files: File[] = [];
     let maxRms = 0;
     for (const w of poster ? [width] : widths(width)) {
@@ -64,9 +80,14 @@ export async function variants(dir: string, id: string, input: Buffer, photo: bo
         const formats = poster ? ['png'] as const : ['avif', 'webp', fallback] as const;
         for (const format of formats) {
             const image = sharp(data, { raw: info });
-            const output = await image.toFormat(format, settings[format]).toBuffer();
+            const options = format === 'png'
+                ? settings.lossless.png
+                : format === 'jpeg'
+                    ? settings.lossy.jpeg
+                    : (lossless ? settings.lossless[format] : settings.lossy[format]);
+            const output = await image.toFormat(format, options).toBuffer();
             const file = save(dir, id, format, output, w, info.height);
-            maxRms = Math.max(maxRms, await verifyImage(readFileSync(join(dir, file.path)), file, data));
+            maxRms = Math.max(maxRms, await verifyImage(readFileSync(join(dir, file.path)), file, data, lossless));
             files.push(file);
         }
     }

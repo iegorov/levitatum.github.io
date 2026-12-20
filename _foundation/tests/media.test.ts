@@ -76,10 +76,25 @@ test('orientation, profile and personal EXIF with GPS removed, deterministic siz
     assert.deepEqual(result.files.map(f => f.width), [320, 320, 320, 400, 400, 400]);
     assert.equal(result.files.at(-1)?.height, 22);
     assert.deepEqual(widths(2000), [320, 640, 960, 1280]);
+    assert.deepEqual(widths(736), [320, 736]);
     assert.deepEqual(widths(330), [330]);
     for (const f of result.files) assert.ok(!readFileSync(join(dir, f.path)).includes('TestOwner'));
     const file = { ...result.files.at(-1)!, width: 22, height: 400, bytes: input.length, sha256: digest(input) };
-    await assert.rejects(verifyImage(input, file, Buffer.alloc(0)), /metadata/);
+    await assert.rejects(verifyImage(input, file, Buffer.alloc(0), false), /metadata/);
+});
+
+test('opaque lossy graphics use lossy AVIF/WebP/JPEG and enforce RMS bound', async t => {
+    const dir = scratch(t);
+    const input = await sharp({ create: { width: 736, height: 120, channels: 3, background: { r: 240, g: 220, b: 190 } } })
+        .jpeg({ quality: 85 }).toBuffer();
+    const { files, maxRms } = await variants(dir, 'M-001', input, false);
+    assert.deepEqual(files.map(f => [f.width, f.format]), [
+        [320, 'avif'], [320, 'webp'], [320, 'jpeg'],
+        [736, 'avif'], [736, 'webp'], [736, 'jpeg'],
+    ]);
+    assert.ok(maxRms < 4);
+    const dark = Buffer.alloc(320 * 52 * 3, 0);
+    await assert.rejects(verifyImage(readFile(dir, 'M-001', files[0], 'avif', 320, 52), files[0], dark, false), /excessive/);
 });
 
 test('real Astro picture and video HTML, strict order, responsive candidates and alternatives', async t => {

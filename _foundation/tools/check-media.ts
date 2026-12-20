@@ -7,7 +7,7 @@ import { check } from '../src/lib/graph.ts';
 import { framePng, inspectVideo } from '../src/lib/video.ts';
 import { read, placements } from './corpus.ts';
 import { binaries, inputs, projection, type Record06 } from './media.ts';
-import { settings, verifyImage, widths, type File } from './variants.ts';
+import { isLossless, settings, verifyImage, widths, type File } from './variants.ts';
 
 export type View = { id: string, ru: string, files: File[], poster?: File };
 export function view(row: Record06): View {
@@ -66,14 +66,16 @@ export async function checkRun(root: string, run: string, dist?: string, pages: 
         } else {
             check(d.role !== 'video' && !('poster' in row), m.id, 'unexpected poster');
             const info = await sharp(src).metadata();
+            const lossless = isLossless(info, d.photo);
             const sizes = widths(info.autoOrient.width);
             check(files.length === sizes.length * 3, m.id, 'missing variant');
             let j = 0;
             for (const w of sizes) {
-                const ref = await sharp(src).autoOrient().resize(w).raw().toBuffer({ resolveWithObject: true });
-                for (const format of ['avif', 'webp', d.photo && !info.hasAlpha ? 'jpeg' : 'png']) {
+                const ref = await sharp(src).autoOrient().toColourspace('srgb')
+                    .resize({ width: w, withoutEnlargement: true }).raw().toBuffer({ resolveWithObject: true });
+                for (const format of ['avif', 'webp', lossless ? 'png' : 'jpeg']) {
                     const f = files[j++];
-                    await verifyImage(readFile(output, m.id, f, format, w, ref.info.height), f, ref.data);
+                    await verifyImage(readFile(output, m.id, f, format, w, ref.info.height), f, ref.data, lossless);
                 }
             }
         }
