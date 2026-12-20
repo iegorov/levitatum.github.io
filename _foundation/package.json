@@ -13,7 +13,8 @@
         "lint": "eslint . --max-warnings=0",
         "test": "node --test --test-isolation=none tests/*.test.ts",
         "build": "astro build",
-        "smoke": "node tests/smoke.ts"
+        "reading": "astro build --config reading.config.mjs",
+        "smoke": "node tests/smoke.ts && npm run reading && node tests/reading-smoke.ts"
     },
     "dependencies": {
         "astro": "7.5.2",

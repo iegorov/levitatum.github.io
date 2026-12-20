@@ -3,19 +3,20 @@ import type { Entry, Original } from '../tools/model.ts';
 import Media from './Media.astro';
 import type { View } from '../tools/check-media.ts';
 import List from './List.astro';
-interface Props { entry: Entry, media: Map<string, Original>, prepared?: Map<string, View>, first?: string }
-const { entry: e, media, prepared, first } = Astro.props;
+interface Props { entry: Entry, media: Map<string, Original>, prepared?: Map<string, View>, first?: string, layout?: string, standalone?: boolean }
+const { entry: e, media, prepared, first, layout } = Astro.props;
+const Heading = Astro.props.standalone ? 'h1' : 'h2';
 ---
 <article id={e.legacyAnchor} data-story={e.id}>
-    <h2>{e.title}</h2>
+    <Heading>{e.title}</Heading>
     {e.blocks.map(b => {
         if (b.kind === 'paragraph') return <p>{b.text}</p>;
         if (b.kind === 'subtitle') return <i>{b.text}</i>;
         if (b.kind === 'list') return <List items={b.items} />;
         if (prepared) {
             const item = prepared.get(b.mediaId)!;
-            if (b.kind === 'answer') return <details><summary>{b.question}</summary><Media item={item} first={false} /></details>;
-            return <Media item={item} first={first === b.mediaId} />;
+            if (b.kind === 'answer') return <details><summary>{b.question}</summary><Media item={item} layout={layout} first={false} /></details>;
+            return <Media item={item} layout={layout} first={first === b.mediaId} />;
         }
         const m = media.get(b.mediaId)!;
         const dims = { width: m.width, height: m.height, 'data-media': m.id };

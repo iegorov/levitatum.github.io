@@ -1,0 +1,64 @@
+---
+import type { InferGetStaticPropsType } from 'astro';
+import { storyHref } from '../../src/lib/routes.ts';
+import Article from '../../proof/Article.astro';
+import Media from '../../proof/Media.astro';
+import Layout from '../Layout.astro';
+import Contents from '../Contents.astro';
+import { book } from '../data.ts';
+
+export async function getStaticPaths() {
+    const data = await book();
+    const urls = new Set(['/', '/ru/world/', '/ru/about/', ...data.entries.map(e => storyHref(e).split('#')[0])]);
+    return [...urls].map(url => ({
+        params: { path: url.slice(1, -1) || undefined },
+        props: { ...data, url },
+    }));
+}
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { entries, prepared, copy, url } = Astro.props;
+const home = url === '/';
+const world = url === '/ru/world/';
+const about = url === '/ru/about/';
+const archive = url === '/ru/stories/archive/';
+const articles = entries.filter(e => storyHref(e).split('#')[0] === url);
+const title = home ? copy.name : world ? 'О мире' : about ? 'Об авторе' : archive ? 'Сборник' : articles[0].title;
+const start = copy.start.map(id => entries.find(e => e.id === id)!);
+const first = articles.flatMap(e => e.blocks).find(b => b.kind === 'image')?.mediaId;
+const coverSize = '(max-width: 740px) min(76vw, 350px), min(39vw, 510px)';
+---
+<Layout title={title} name={copy.name}>
+    {home && <section class="intro">
+        <div><div class="line">Истории и рисунки</div><h1>{title}</h1>
+            <p>{copy.intro}</p>
+            <a class="start" href={storyHref(start[0])}>Читать «{start[0].title}» <b aria-hidden="true">→</b></a>
+        </div>
+        <Media item={prepared.get(copy.cover)!} first layout={coverSize} />
+    </section>}
+    {(world || about) && <section class="note">
+        <h1>{title}</h1>
+        {about && <h2>{copy.author}</h2>}
+        <p>{world ? copy.world : copy.about}</p>
+        <a class="start" href={storyHref(start[0])}>Читать «{start[0].title}» →</a>
+    </section>}
+    {(home || world) && <section class="route"><h2>С чего начать</h2><Contents entries={start} /></section>}
+    {home && <section id="all"><h2>Все истории <small>{entries.length}</small></h2><Contents entries={entries} index /></section>}
+    {archive && <section id="collection"><h1>{title}</h1><details><summary>Оглавление сборника · {articles.length}</summary>
+        <Contents entries={articles} archive /></details></section>}
+    {articles.map(e => {
+        const i = e.originalOrder - 1;
+        const previous = entries[i - 1], next = entries[i + 1];
+        const spread = e.id === 'ST-001';
+        return <section class={spread ? 'spread' : 'reader'}>
+            <div class="position"><a href="/#all">← Все истории</a>
+                <small>{String(i+1).padStart(2, '0')} / {entries.length}</small></div>
+            <Article entry={e} media={new Map()} prepared={prepared} first={first} standalone={!archive}
+                layout={spread ? '(max-width: 740px) min(76vw, 350px), min(39.3vw, 531px)' : 'min(90vw, 680px)'} />
+            <div class="pager" role="group" aria-label={'Переходы · ' + e.title}>
+                {previous && <a rel="prev" aria-label={'Предыдущая история · ' + previous.menuLabel} href={storyHref(previous)}>← {previous.menuLabel}</a>}
+                <a href={archive ? '#collection' : '/#' + e.legacyAnchor}>{archive ? 'К сборнику' : 'К оглавлению'}</a>
+                {next && <a rel="next" aria-label={'Следующая история · ' + next.menuLabel} href={storyHref(next)}>{next.menuLabel} →</a>}
+            </div>
+        </section>;
+    })}
+</Layout>
