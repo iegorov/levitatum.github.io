@@ -7,7 +7,7 @@ const position = { storyId: dataset.shape.stories.element.shape.id, bytes: z.int
     block: z.int().positive() };
 export const original = z.discriminatedUnion('kind', [
     image.omit({ status: true }).extend(position),
-    video.omit({ status: true, posterId: true }).extend({ ...position, audio: z.boolean(),
+    video.omit({ status: true, posterId: true, posterFrame: true }).extend({ ...position, audio: z.boolean(),
         frames: z.int().positive(), brand: z.string(), codec: z.literal('h264') }),
 ]);
 const literal = z.string().regex(/^[^<>{}\r\0]*$/);

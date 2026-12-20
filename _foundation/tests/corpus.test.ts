@@ -62,7 +62,7 @@ test('refuse unsupported DOM, execution, unknown markers and unsafe paths', () =
     for (const md of ['::other {}', '<script>', '{expr}', '::video {"mediaId":"../x"}', '[a](javascript:x)', '::list {}']) {
         assert.throws(() => readBody(md + '\n'));
     }
-    assert.throws(() => workspace('..'));
+    assert.throws(() => workspace('.'), /private copy required/);
 });
 
 test('loss, duplication, punctuation, spaces, heading, menu, nesting, media and answer changes fail', () => {
@@ -105,7 +105,7 @@ test('isolated Astro build renders imported synthetic Markdown, including nested
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
     symlinkSync(resolve('node_modules'), join(cwd, 'node_modules'), 'dir');
     mkdirSync(join(cwd, 'src/pages'), { recursive: true });
-    for (const name of ['Article.astro', 'List.astro']) cpSync('proof/' + name, join(cwd, 'src', name));
+    for (const name of ['Article.astro', 'List.astro', 'Media.astro']) cpSync('proof/' + name, join(cwd, 'src', name));
     cpSync('package.json', join(cwd, 'package.json'));
     const extracted = extractOne(original);
     const fixture = { ...entry, title: extracted.title, blocks: readBody(markdown(extracted.blocks)) };

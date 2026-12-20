@@ -112,7 +112,8 @@ export function graph(input: unknown, scope: 'sample' | 'full') {
         references(list.map(u => u.mediaId), byMedia, id + '.mediaId');
         list.forEach((u, i) => {
             check(u.order === i + 1, id + '.order', 'non-contiguous media');
-            check(!english || (u.alt.en && u.caption.en), id + '.alt/caption', 'missing EN');
+            check(u.role !== 'decorative' || byMedia.get(u.mediaId)?.kind === 'image', id, 'decorative video');
+            check(!english || u.role === 'decorative' || (u.alt.en && (!u.caption || u.caption.en)), id + '.alt/caption', 'missing EN');
         });
     }
     for (const card of cards.values()) {
@@ -121,7 +122,7 @@ export function graph(input: unknown, scope: 'sample' | 'full') {
     }
     for (const text of texts.values()) {
         const illustrations = text.body?.flatMap(b => 'kind' in b && b.kind === 'illustration' ? [b.use] : []) ?? [];
-        check(illustrations.every(u => u.role === 'illustration'), text.ownerId + '.body', 'invalid role');
+        check(illustrations.every(u => u.role === 'illustration' || u.role === 'decorative'), text.ownerId + '.body', 'invalid role');
         uses(text.ownerId, illustrations, text.locale === 'en');
     }
     const worksByStory = new Map<string, string[]>();

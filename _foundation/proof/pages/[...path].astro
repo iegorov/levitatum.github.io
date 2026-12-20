@@ -3,26 +3,33 @@ import type { InferGetStaticPropsType } from 'astro';
 import { join } from 'node:path';
 import { workspace, loadCorpus } from '../../tools/corpus.ts';
 import { storyHref } from '../../src/lib/routes.ts';
+import { read } from '../../tools/corpus.ts';
+import { view, type View } from '../../tools/check-media.ts';
+import type { Record06 } from '../../tools/media.ts';
 import Article from '../Article.astro';
 
 export async function getStaticPaths() {
     const root = workspace(process.env.LEV_PRIVATE!);
-    const { entries, media } = await loadCorpus(join(root, 'corpus-a'));
+    const run = process.env.LEV_RUN;
+    const { entries, media } = await loadCorpus(join(root, run ? 'input' : 'corpus-a'));
+    const rows: Record06[] = run ? JSON.parse(read(join(root, run, 'manifest.json'))).rows : [];
+    const prepared = run ? new Map<string, View>(rows.map(r => [r.id, view(r)])) : undefined;
     const paths = new Set(entries.map(e => storyHref(e).split('#')[0]));
     return [undefined, ...paths].map(url => ({
         params: { path: url?.slice(1, -1) },
-        props: { media, toc: url ? [] : entries, articles: entries.filter(e => storyHref(e).split('#')[0] === url) },
+        props: { media, prepared, toc: url ? [] : entries, articles: entries.filter(e => storyHref(e).split('#')[0] === url) },
     }));
 }
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
-const { toc, articles, media } = Astro.props;
+const { toc, articles, media, prepared } = Astro.props;
+const first = articles.flatMap(e => e.blocks).find(b => b.kind === 'image')?.mediaId;
 ---
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8" /><title>Проверка корпуса</title></head>
+<head><meta charset="utf-8" />{prepared && <meta name="viewport" content="width=device-width, initial-scale=1" />}<title>Проверка корпуса</title></head>
 <body>
 {toc.length > 0 && <nav><ol>{toc.map(e =>
     <li><a id={e.legacyAnchor} href={storyHref(e)}>{e.menuLabel}</a></li>)}</ol></nav>}
-{articles.map(e => <Article entry={e} media={media} />)}
+{articles.map(e => <Article entry={e} media={media} prepared={prepared} first={first} />)}
 </body>
 </html>

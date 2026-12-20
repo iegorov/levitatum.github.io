@@ -16,10 +16,13 @@ const mediaId = id('M');
 const pageId = id('P');
 const ownerId = z.union([storyId, workId, workshopId, pageId, themeId]);
 const locale = z.enum(['ru', 'en']);
-const use = object({
+export const use = z.discriminatedUnion('role', [object({
     mediaId, role: z.enum(['cover', 'detail', 'illustration']), order: positive,
-    alt: localized, caption: localized,
-});
+    alt: localized, caption: localized.optional(),
+}), object({
+    mediaId, role: z.literal('decorative'), order: positive, reason: line,
+    alt: object({ ru: z.literal(''), en: z.literal('').optional() }),
+})]);
 const block = z.discriminatedUnion('kind', [
     object({ kind: z.literal('list'), entries: z.array(line).min(1) }),
     object({ kind: z.literal('heading'), text: line }),
@@ -80,7 +83,7 @@ const media = z.discriminatedUnion('kind', [
         path: z.string().regex(/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(png|jpe?g|webp)$/) }),
     object({ ...asset, kind: z.literal('video'), mime: z.literal('video/mp4'),
         path: z.string().regex(/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.mp4$/),
-        durationSeconds: z.number().positive(), posterId: mediaId }),
+        durationSeconds: z.number().positive(), posterId: mediaId, posterFrame: z.int().nonnegative() }),
 ]);
 export const dataset = object({
     stories: z.array(story), texts: z.array(text), entities: z.array(entity),
