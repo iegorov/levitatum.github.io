@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { dataset, type Data } from './schema.ts';
 import { check } from './graph.ts';
-import { inspectVideo } from './video.ts';
+import { framePng, inspectVideo } from './video.ts';
 
 export const digest = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 
@@ -26,13 +26,25 @@ export async function inspectAsset(root: string, asset: Source) {
 }
 
 export async function verifyAssets(media: Data['media'], root = 'src') {
-    for (const asset of dataset.shape.media.parse(media)) {
+    const parsed = dataset.shape.media.parse(media);
+    check(new Set(parsed.map(m => m.id)).size === parsed.length, 'media', 'duplicate id');
+    const posters = new Set<string>();
+    for (const asset of parsed) {
         if (asset.kind === 'video') {
             check(media.some(m => m.id === asset.posterId && m.kind === 'image'), asset.id, 'missing poster');
         }
-        const { metadata: meta } = await inspectAsset(root, asset);
+        const { bytes, metadata: meta } = await inspectAsset(root, asset);
+        if (asset.kind === 'video') {
+            const poster = parsed.find(m => m.id === asset.posterId)!;
+            const frame = framePng(bytes, asset.posterFrame);
+            const { data, info } = await sharp(frame).raw().toBuffer({ resolveWithObject: true });
+            check(!posters.has(poster.id) && poster.width === asset.width && poster.height === asset.height &&
+                poster.sha256 === digest(await sharp(data, { raw: info }).png().toBuffer()),
+            asset.id, 'unrelated poster');
+            posters.add(poster.id);
+        }
         check(meta.width === asset.width && meta.height === asset.height && asset.mime === meta.mime &&
-            (asset.kind === 'image' || ('durationSeconds' in meta && asset.durationSeconds === meta.durationSeconds)),
+            (asset.kind === 'image' || ('durationSeconds' in meta && !meta.audio && asset.durationSeconds === meta.durationSeconds)),
         asset.id + '.metadata', 'dimensions/format/duration mismatch');
     }
 }

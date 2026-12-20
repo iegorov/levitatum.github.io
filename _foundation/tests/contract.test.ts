@@ -72,6 +72,7 @@ test('R1.1 emits partial, revision-matched pairs only by owner ID', () => {
     data.texts.push(english('ST-001', 'oni'), english('P-001', 'home'), english('P-002', 'about'),
         english('P-003', 'contact'), english('W-001', 'oni'));
     const use = data.works[0].gallery[0];
+    assert.ok('caption' in use && use.caption);
     use.alt.en = use.caption.en = 'Example';
     const r1 = routes(data, frozen, 'R1');
     assert.equal(r1.pair('ST-001'), undefined);
@@ -117,7 +118,7 @@ test('synthetic typed Markdown blocks, contextual reuse and video poster', async
     const data = sample();
     await verifyAssets(data.media);
     data.media.push({ ...data.media[0], kind: 'video', id: 'M-002', path: 'demo.mp4',
-        mime: 'video/mp4', durationSeconds: 0.5, posterId: 'M-001' });
+        mime: 'video/mp4', durationSeconds: 0.5, posterFrame: 0, posterId: 'M-001' });
     data.texts[0].body = [{ markdown: '**Пример**' }, { kind: 'heading', text: 'Пример' },
         { kind: 'list', entries: ['Пример'] }, { kind: 'answer', question: 'А?', answer: 'Б' },
         { kind: 'illustration', use: { ...data.works[0].gallery[0], role: 'illustration' } }];
@@ -164,7 +165,7 @@ const cases: [string, (d: Data) => unknown, RegExp][] = [
     ['checksum', d => d.media[0].sha256 = 'bad', /sha256/],
     ['mime', d => d.media[0].mime = 'image/jpeg', /mime/],
     ['poster', d => d.media.push({ ...d.media[0], id: 'M-002', kind: 'video', mime: 'video/mp4',
-        path: 'test.mp4', durationSeconds: 1, posterId: 'M-002' }), /posterId/],
+        path: 'test.mp4', durationSeconds: 1, posterFrame: 0, posterId: 'M-002' }), /posterId/],
     ['media', d => d.media.pop(), /mediaId/],
     ['unapproved', d => Object.assign(d.media[0], { status: 'review' }), /status/],
     ['order gap', d => d.works[0].gallery[0].order = 2, /order/],
@@ -192,7 +193,8 @@ const cases: [string, (d: Data) => unknown, RegExp][] = [
         d.texts[0].body = [{ markdown: 'Пример' }, { kind: 'illustration', use }];
         const translated = structuredClone(d.texts[0].body);
         const block = translated[1];
-        if ('use' in block) block.use.alt.en = block.use.caption.en = 'Example';
+        assert.ok('use' in block && 'caption' in block.use && block.use.caption);
+        block.use.alt.en = block.use.caption.en = 'Example';
         d.texts.push({ ...english(), body: translated });
     }, /copy/],
     ['EN copy', d => d.texts.push({ ...english(), description: d.texts[0].description }), /copy/],

@@ -1,0 +1,19 @@
+---
+import type { View } from '../tools/check-media.ts';
+interface Props { item: View, first: boolean }
+const { item: { id, ru, files, poster }, first } = Astro.props;
+const fallback = files.at(-1)!;
+const { width, height } = fallback;
+const sizes = '(max-width: ' + (width + 16) + 'px) calc(100vw - 16px), ' + width + 'px';
+const srcset = (format: string) => files.filter(f => f.format === format).map(f => '/' + f.path + ' ' + f.width + 'w').join(', ');
+const attrs = { width, height, 'data-media': id, style: 'max-width:100%;height:auto' };
+---
+{poster ? <figure><video {...attrs} controls preload="metadata" poster={'/' + poster.path} aria-describedby={'alt-' + id}>
+    <source src={'/' + fallback.path} type="video/mp4" />
+</video><figcaption id={'alt-' + id}>{ru}</figcaption></figure> :
+<picture>
+    <source type="image/avif" srcset={srcset('avif')} sizes={sizes} />
+    <source type="image/webp" srcset={srcset('webp')} sizes={sizes} />
+    <img {...attrs} src={'/' + fallback.path} srcset={srcset(fallback.format)} sizes={sizes} alt={ru}
+        loading={first ? 'eager' : 'lazy'} fetchpriority={first ? 'high' : undefined} />
+</picture>}

@@ -74,8 +74,8 @@ Zod той же версии, что у Astro, нужна для тех же п�
 | Work W | entityIds, непустые storyIds и gallery, materials, dimensions null или положительные width и height с unit mm/cm/m. Индексы worksByEntity и worksByStory вычисляются по ID |
 | Workshop WS | category, gallery, описание через Text. Внутри раздела без отдельного URL и канонических связей |
 | Item I | Один ownerId W или WS, price и availability независимо допускают null |
-| Media M | kind image/video, относительный path, sourceRef, sha256, mime, width, height, status approved. Дополнительно для MP4 durationSeconds и posterId изображения |
-| Использование | mediaId, role cover/detail в gallery или illustration в тексте, order от 1 без пропусков, локализованные alt и caption. Допускается повтор в другом контексте |
+| Media M | kind image/video, относительный path, sourceRef, sha256, mime, width, height, status approved. Дополнительно для MP4 durationSeconds, posterId изображения и posterFrame с нуля |
+| Использование | mediaId, role cover/detail в gallery или illustration в тексте, order от 1 без пропусков, локализованный alt и необязательный caption. Для decorative только изображение, пустой alt и обязательная причина reason. Допускается повтор в другом контексте |
 | Page P, Theme T | У страницы уникальная section home/world/about/contact/works/workshop. У темы ID. Подписи и описания через Text |
 
 Для новых ID сохранять префикс, дефис и номер от 001, никогда не выдавать
