@@ -1,0 +1,44 @@
+---
+import type { Catalog } from './catalog.ts';
+import Media from '../proof/Media.astro';
+type Card = Catalog['world'][number];
+interface Props { collection: Catalog, title: string, work?: Card, url: string }
+const {collection: {world,studio,contact},title,work,url} = Astro.props;
+const index = url === '/ru/works/';
+const cards = work ? [work] : index ? world : url === '/ru/workshop/' ? studio : [];
+const grid = '(max-width: 620px) 90vw, (max-width: 960px) 42vw, min(28vw, 378px)';
+---
+<section class="collection">
+    {work && <a href="/ru/works/">← Все воплощения</a>}
+    <h1>{title}</h1>
+    {index && <p>Герои историй в работах автора</p>}
+    {!index && !work && cards.length > 0 && <p>Самостоятельные работы автора за пределами мира Левитатума</p>}
+    {cards.length === 0 ? <div class="letter">
+        <p>{contact.instruction}</p>
+        <a class="start" href={contact.url} rel="noreferrer noopener">{contact.label} ↗</a>
+    </div> : <div class={work ? 'portrait' : 'shelf'}>
+        {cards.map((card,i) => <section id={card.slug} data-card={card.id}>
+            <div>
+                {(index ? card.gallery.slice(0,1) : card.gallery).map((item,j) => <figure>
+                    <Media item={item} first={!i && !j} layout={work ? '(max-width: 740px) 90vw, min(44vw, 580px)' : grid}/>
+                    {item.caption && <figcaption>{item.caption}</figcaption>}
+                </figure>)}
+            </div>
+            <div>
+                {card.category && <small>{card.category}</small>}
+                {!work && <h2>{index ? <a href={card.href}>{card.title} →</a> : card.title}</h2>}
+                {!index && <>
+                    <p>{card.description}</p>
+                    {card.materials && <p>Материалы · {card.materials}</p>}
+                    {card.technique && <p>Техника · {card.technique}</p>}
+                    {card.size && <p>Ширина × высота · {card.size}</p>}
+                    {card.stories.map(s => <p><a data-story-link href={s.href}>Читать «{s.title}» →</a></p>)}
+                    <div class="inquiry">
+                        <p>Укажите в сообщении «{card.title}»{card.instances.length ? ' и номер экземпляра · '+card.instances.join(', ') : ''}.</p>
+                        <a href={contact.url} rel="noreferrer noopener" aria-label={contact.label+' · '+card.title}>{contact.label} ↗</a>
+                    </div>
+                </>}
+            </div>
+        </section>)}
+    </div>}
+</section>

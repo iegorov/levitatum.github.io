@@ -1,6 +1,6 @@
 ---
 import css from './book.css?inline';
-interface Props { title: string, name: string, current: string }
+interface Props { title: string, name: string, current: string, collection: boolean }
 const { title, name, current } = Astro.props;
 ---
 <!doctype html>
@@ -16,7 +16,13 @@ const { title, name, current } = Astro.props;
     <a class="skip" href="#main">К содержанию</a>
     <header>
         <a class="mark" href="/" aria-current={current === '/' ? 'page' : undefined}>{name}</a>
-        <nav aria-label="Основное"><a href="/#all" aria-current={current.startsWith('/ru/stories/') ? 'true' : undefined}>Истории</a><a href="/ru/world/" aria-current={current === '/ru/world/' ? 'page' : undefined}>О мире</a><a href="/ru/about/" aria-current={current === '/ru/about/' ? 'page' : undefined}>Об авторе</a></nav>
+        <nav aria-label="Основное"><a href="/#all" aria-current={current.startsWith('/ru/stories/') ? 'true' : undefined}>Истории</a><a href="/ru/world/" aria-current={current === '/ru/world/' ? 'page' : undefined}>О мире</a><a href="/ru/about/" aria-current={current === '/ru/about/' ? 'page' : undefined}>Об авторе</a>
+            {Astro.props.collection && <>
+                <a href="/ru/works/" aria-current={current.startsWith('/ru/works/') ? 'true' : undefined}>Воплощения</a>
+                <a href="/ru/workshop/" aria-current={current === '/ru/workshop/' ? 'page' : undefined}>Мастерская</a>
+                <a href="/ru/contact/" aria-current={current === '/ru/contact/' ? 'page' : undefined}>Контакт</a>
+            </>}
+        </nav>
     </header>
     <main id="main" tabindex="-1"><slot /></main>
     <footer><a href="/">На главную</a><small aria-hidden="true">·</small><a href="#main">Наверх ↑</a></footer>

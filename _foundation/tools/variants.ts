@@ -19,6 +19,11 @@ export const settings = {
         png: {},
     },
 };
+export const fineSettings = {
+    avif: { ...settings.lossy.avif, quality: 86 },
+    jpeg: { ...settings.lossy.jpeg, quality: 96 },
+    webp: settings.lossless.webp,
+};
 type Format = 'png' | 'jpeg' | 'avif' | 'webp' | 'mp4';
 export type File = {
     path: string, format: Format, mime: string, width: number, height: number, bytes: number, sha256: string,
@@ -62,7 +67,7 @@ export async function verifyImage(bytes: Buffer, file: File, reference: Buffer, 
     return rms;
 }
 
-export async function variants(dir: string, id: string, input: Buffer, photo: boolean, poster = false) {
+export async function variants(dir: string, id: string, input: Buffer, photo: boolean, poster = false, fine = false) {
     const source = sharp(input, { failOn: 'warning' });
     const m = await source.metadata();
     check(['jpeg', 'png', 'webp'].includes(m.format) && (m.pages ?? 1) === 1 &&
@@ -85,9 +90,10 @@ export async function variants(dir: string, id: string, input: Buffer, photo: bo
                 : format === 'jpeg'
                     ? settings.lossy.jpeg
                     : (lossless ? settings.lossless[format] : settings.lossy[format]);
-            const output = await image.toFormat(format, options).toBuffer();
+            const output = await image.toFormat(format, fine && !lossless && format !== 'png'
+                ? fineSettings[format] : options).toBuffer();
             const file = save(dir, id, format, output, w, info.height);
-            maxRms = Math.max(maxRms, await verifyImage(readFileSync(join(dir, file.path)), file, data, lossless));
+            maxRms = Math.max(maxRms, await verifyImage(readFileSync(join(dir, file.path)), file, data, lossless || (fine && format === 'webp')));
             files.push(file);
         }
     }

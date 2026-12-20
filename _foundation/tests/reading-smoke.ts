@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { checkPages, pathOf, urls, proofBody } from '../tools/reading-check.ts';
+import { checkPages, pathOf, urls as original, proofBody } from '../tools/reading-check.ts';
 import { sample } from '../reading/data.ts';
 import { expected } from './expected.ts';
 import { join, relative } from 'node:path';
 
+const urls = [...original,...sample().collection!.urls];
 const pages = new Map(urls.map((url) => [url, readFileSync(join('dist-reading', pathOf(url)), 'utf8')]));
 const files = readdirSync('dist-reading', { recursive: true, withFileTypes: true }).filter(
     (f) => !f.isDirectory(),
@@ -43,10 +44,14 @@ for (const [url, from, to] of [
     ['/', 'src="/sample.png"', 'src="/bad.png"'],
     ['/ru/about/', '/ru/stories/moy-mir/', '/'],
     [archive, '</main>', '<div>Дубль</div></main>'],
+    ['/ru/works/w-001/', 'href="https://example.invalid/dialog"', 'href="https://example.org/"'],
+    ['/ru/works/', '/sample.avif', 'https://example.org/image'],
+    ['/ru/works/', 'data-card="W-001"', 'data-card="W-002"'],
+    ['/ru/stories/moy-mir/', 'href="/ru/works/w-001/"', 'href="/ru/works/w-002/"'],
     [archive, '<p>', '<p onclick="bad()">'],
 ]) {
     const broken = new Map(pages);
     broken.set(url, pages.get(url)!.replace(from, to));
     assert.throws(() => checkPages(broken, sample()));
 }
-console.log('Reading smoke OK: 12 pages, 58 routes, 11 rejection cases');
+console.log('Reading smoke OK: 20 pages, 58 routes, 15 rejection cases');
