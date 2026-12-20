@@ -1,7 +1,7 @@
 ---
 import css from './book.css?inline';
-interface Props { title: string, name: string }
-const { title, name } = Astro.props;
+interface Props { title: string, name: string, current: string }
+const { title, name, current } = Astro.props;
 ---
 <!doctype html>
 <html lang="ru">
@@ -15,10 +15,10 @@ const { title, name } = Astro.props;
 <body>
     <a class="skip" href="#main">К содержанию</a>
     <header>
-        <a class="mark" href="/">Levitatum</a>
-        <nav aria-label="Основное"><a href="/#all">Истории</a><a href="/ru/world/">О мире</a><a href="/ru/about/">Об авторе</a></nav>
+        <a class="mark" href="/" aria-current={current === '/' ? 'page' : undefined}>{name}</a>
+        <nav aria-label="Основное"><a href="/#all" aria-current={current.startsWith('/ru/stories/') ? 'true' : undefined}>Истории</a><a href="/ru/world/" aria-current={current === '/ru/world/' ? 'page' : undefined}>О мире</a><a href="/ru/about/" aria-current={current === '/ru/about/' ? 'page' : undefined}>Об авторе</a></nav>
     </header>
     <main id="main" tabindex="-1"><slot /></main>
-    <footer><a href="/">На главную</a><a href="#main">Наверх ↑</a></footer>
+    <footer><a href="/">На главную</a><small aria-hidden="true">·</small><a href="#main">Наверх ↑</a></footer>
 </body>
 </html>

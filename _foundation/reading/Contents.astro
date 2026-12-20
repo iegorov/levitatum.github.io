@@ -7,4 +7,4 @@ const { entries, index, archive } = Astro.props;
 <ol>{entries.map((e, i) =>
     <li><a id={index ? e.legacyAnchor : undefined}
         href={archive ? '#' + e.legacyAnchor : storyHref(e)}>
-        <small aria-hidden="true">{String(i + 1).padStart(2, '0')}</small>{e.menuLabel}</a></li>)}</ol>
+        <small aria-hidden="true">{String(archive ? e.originalOrder : i + 1).padStart(2, '0')}</small>{e.menuLabel}</a></li>)}</ol>

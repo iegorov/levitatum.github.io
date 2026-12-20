@@ -98,8 +98,9 @@ export function checkPages(pages: Map<string, string>, { copy, prepared }: Pick<
         );
         for (const rel of ['prev', 'next']) {
             const targets = expected
+                .filter((_, i) => !(url === archive && rel === 'prev' && i > 0))
                 .map((e) => routes[e.originalOrder + (rel === 'prev' ? -2 : 0)]?.href)
-                .filter(Boolean);
+                .filter((href): href is string => Boolean(href) && (url !== archive || href.split('#')[0] !== url));
             assert.deepEqual(
                 anchors.filter((a) => attr(a, 'rel') === rel).map((a) => attr(a, 'href')),
                 targets,
